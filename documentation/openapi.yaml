@@ -1,0 +1,289 @@
+openapi: 3.0.0
+paths:
+  /api/searches:
+    get:
+      operationId: SearchesController_list
+      summary: Lister les recherches enregistrées
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SearchResponseDto"
+      tags: &a1
+        - searches
+    post:
+      operationId: SearchesController_create
+      summary: Créer une recherche et lancer son exécution
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSearchDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResponseDto"
+      tags: *a1
+  /api/searches/{id}/run:
+    post:
+      operationId: SearchesController_run
+      summary: Lancer une recherche enregistrée
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Identifiant de la recherche
+          schema:
+            type: number
+      responses:
+        "202":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResponseDto"
+      tags: *a1
+  /api/searches/{id}:
+    delete:
+      operationId: SearchesController_remove
+      summary: Supprimer une recherche et ses offres
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Identifiant de la recherche
+          schema:
+            type: number
+      responses:
+        "204":
+          description: Recherche supprimée
+      tags: *a1
+  /api/jobs:
+    get:
+      operationId: SearchesController_listJobs
+      summary: Lister les offres enregistrées
+      parameters:
+        - name: searchId
+          required: false
+          in: query
+          description: Filtrer les offres par identifiant de recherche
+          schema:
+            type: number
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JobResponseDto"
+      tags:
+        - searches
+        - jobs
+  /api/jobs/{id}/application:
+    patch:
+      operationId: SearchesController_setJobApplicationStatus
+      summary: Marquer ou démarquer une offre comme postulée
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Identifiant de l’offre
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateJobApplicationDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobResponseDto"
+        "404":
+          description: Offre introuvable
+      tags:
+        - searches
+        - jobs
+  /api/jobs/{id}/rejection:
+    patch:
+      operationId: SearchesController_setJobRejectionStatus
+      summary: Marquer ou démarquer une candidature comme refusée
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Identifiant de l’offre
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateJobRejectionDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobResponseDto"
+        "404":
+          description: Offre introuvable ou non postulée
+      tags:
+        - searches
+        - jobs
+info:
+  title: JobAgent API
+  description: API de recherche et de consultation des offres d’emploi.
+  version: 1.0.0
+  contact: {}
+tags:
+  - name: searches
+    description: Gestion des recherches d’offres
+  - name: jobs
+    description: Consultation des offres enregistrées
+servers: []
+components:
+  schemas:
+    SearchResponseDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        title:
+          type: string
+          example: Développeur web
+        location:
+          type: string
+          example: Lyon
+        status:
+          type: string
+          enum:
+            - idle
+            - running
+            - error
+          example: running
+        lastRunAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastError:
+          type: string
+          nullable: true
+          example: null
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - location
+        - status
+        - lastRunAt
+        - lastError
+        - createdAt
+    CreateSearchDto:
+      type: object
+      properties:
+        title:
+          type: string
+          example: Développeur web
+          maxLength: 100
+        location:
+          type: string
+          example: Lyon
+          maxLength: 100
+      required:
+        - title
+        - location
+    JobResponseDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 12
+        searchId:
+          type: number
+          example: 1
+        searchIds:
+          example:
+            - 1
+            - 2
+          type: array
+          items:
+            type: number
+        title:
+          type: string
+          example: Développeur TypeScript
+        company:
+          type: string
+          example: Acme
+        location:
+          type: string
+          example: Lyon
+        url:
+          type: string
+          example: https://example.com/jobs/12
+        description:
+          type: string
+          example: Développement de services web.
+        contract:
+          type: string
+          example: CDI
+        foundAt:
+          type: string
+          format: date-time
+        appliedAt:
+          type: string
+          format: date-time
+          nullable: true
+        rejectedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - id
+        - searchId
+        - searchIds
+        - title
+        - company
+        - url
+        - foundAt
+        - appliedAt
+        - rejectedAt
+    UpdateJobApplicationDto:
+      type: object
+      properties:
+        applied:
+          type: boolean
+          example: true
+          description: Indique si l’offre a été postulée
+      required:
+        - applied
+    UpdateJobRejectionDto:
+      type: object
+      properties:
+        rejected:
+          type: boolean
+          example: true
+          description: Indique si la candidature a été refusée
+      required:
+        - rejected

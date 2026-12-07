@@ -1,0 +1,92 @@
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  JoinTable,
+  JoinColumn,
+  ManyToMany,
+  ManyToOne,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  Unique,
+} from 'typeorm';
+import { SearchStatus } from '../../../domain/search';
+
+@Entity()
+export class SearchEntity {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  title: string;
+
+  @Column()
+  location: string;
+
+  @Column({ type: 'varchar', default: 'idle' })
+  status: SearchStatus;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  lastRunAt: Date | null;
+
+  @Column({ type: 'text', nullable: true })
+  lastError: string | null;
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @OneToMany(() => JobEntity, (job) => job.search)
+  jobs: JobEntity[];
+
+  @ManyToMany(() => JobEntity, (job) => job.searches)
+  matchingJobs: JobEntity[];
+}
+
+@Entity()
+@Unique('UQ_jobs_offer_identity', ['url', 'title', 'company'])
+export class JobEntity {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  title: string;
+
+  @Column()
+  company: string;
+
+  @Column({ nullable: true })
+  location: string;
+
+  @Column({ nullable: true })
+  contract: string;
+
+  @Column({ type: 'text', nullable: true })
+  description: string;
+
+  @Column()
+  url: string;
+
+  @Column()
+  searchId: number;
+
+  @ManyToOne(() => SearchEntity, (search) => search.jobs, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'searchId' })
+  search: SearchEntity;
+
+  @ManyToMany(() => SearchEntity, (search) => search.matchingJobs)
+  @JoinTable({
+    name: 'job_searches',
+    joinColumn: { name: 'jobId', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'searchId', referencedColumnName: 'id' },
+  })
+  searches: SearchEntity[];
+
+  @CreateDateColumn()
+  foundAt: Date;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  appliedAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  rejectedAt: Date | null;
+}
