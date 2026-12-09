@@ -1,4 +1,5 @@
 import {
+  ApiExtraModels,
   ApiAcceptedResponse,
   ApiBody,
   ApiCreatedResponse,
@@ -11,10 +12,13 @@ import {
   ApiPropertyOptional,
   ApiQuery,
   ApiTags,
+  getSchemaPath,
 } from '@nestjs/swagger';
 import {
+  BadRequestException,
   Body,
   Controller,
+  DefaultValuePipe,
   Delete,
   Get,
   HttpCode,
@@ -27,7 +31,7 @@ import {
 } from '@nestjs/common';
 import { IsBoolean, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { SearchApplicationService } from '../../../application/search-application.service';
-import { Job } from '../../../domain/job';
+import { DashboardStats, Job, JobPage } from '../../../domain/job';
 import { Search, SearchStatus } from '../../../domain/search';
 
 class CreateSearchDto {
@@ -117,6 +121,72 @@ class JobResponseDto implements Job {
   rejectedAt: Date | null;
 }
 
+class JobPageResponseDto implements JobPage {
+  @ApiProperty({ type: [JobResponseDto] })
+  items: Job[];
+
+  @ApiProperty({ example: 1000, nullable: true })
+  total: number | null;
+
+  @ApiProperty({ example: 1 })
+  page: number;
+
+  @ApiProperty({ example: 30, maximum: 30 })
+  limit: number;
+
+  @ApiProperty({ example: 34, nullable: true })
+  totalPages: number | null;
+}
+
+class DashboardSearchStatsResponseDto {
+  @ApiProperty({ example: 1 })
+  searchId: number;
+
+  @ApiProperty({ example: 'Développeur web' })
+  title: string;
+
+  @ApiProperty({ example: 'Lyon' })
+  location: string;
+
+  @ApiProperty({ example: 50 })
+  totalOffers: number;
+
+  @ApiProperty({ example: 10 })
+  appliedOffers: number;
+
+  @ApiProperty({ example: 2 })
+  rejectedOffers: number;
+
+  @ApiProperty({ example: 8 })
+  waitingOffers: number;
+
+  @ApiProperty({ example: 40 })
+  notAppliedOffers: number;
+}
+
+class DashboardStatsResponseDto implements DashboardStats {
+  @ApiProperty({ example: 1000 })
+  totalOffers: number;
+
+  @ApiProperty({ example: 100 })
+  appliedOffers: number;
+
+  @ApiProperty({ example: 10 })
+  rejectedOffers: number;
+
+  @ApiProperty({ example: 90 })
+  waitingOffers: number;
+
+  @ApiProperty({ example: 900 })
+  notAppliedOffers: number;
+
+  @ApiProperty({ example: 10 })
+  rejectionRate: number;
+
+  @ApiProperty({ type: [DashboardSearchStatsResponseDto] })
+  bySearch: DashboardSearchStatsResponseDto[];
+}
+
 @Controller()
 @ApiTags('searches')
 export class SearchesController {
@@ -157,16 +227,63 @@ export class SearchesController {
 
   @Get('jobs')
   @ApiTags('jobs')
-  @ApiOperation({ summary: 'Lister les offres enregistrées' })
+  @ApiOperation({ summary: 'Lister les offres enregistrées par page' })
   @ApiQuery({
     name: 'searchId',
     required: false,
     type: Number,
-    description: 'Filtrer les offres par identifiant de recherche',
+    description: 'Filtrer les offres par identifiant de recherche (réponse sous forme de tableau)',
   })
-  @ApiOkResponse({ type: JobResponseDto, isArray: true })
-  listJobs(@Query('searchId') searchId?: string) {
-    return this.searches.listJobs(searchId ? Number(searchId) : undefined);
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    schema: { type: 'integer', default: 30, minimum: 1, maximum: 30 },
+  })
+  @ApiQuery({
+    name: 'applied',
+    required: false,
+    type: Boolean,
+    description: 'Ne retourner que les offres postulées',
+  })
+  @ApiExtraModels(JobResponseDto, JobPageResponseDto)
+  @ApiOkResponse({
+    schema: {
+      oneOf: [
+        { type: 'array', items: { $ref: getSchemaPath(JobResponseDto) } },
+        { $ref: getSchemaPath(JobPageResponseDto) },
+      ],
+    },
+  })
+  async listJobs(
+    @Query('searchId') searchId?: string,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page = 1,
+    @Query('limit', new DefaultValuePipe(30), ParseIntPipe) limit = 30,
+    @Query('applied') applied?: string,
+  ): Promise<Job[] | JobPage> {
+    if (searchId !== undefined && searchId !== '') {
+      const parsedSearchId = Number(searchId);
+      if (!Number.isInteger(parsedSearchId) || parsedSearchId < 1) {
+        throw new BadRequestException('L’identifiant de recherche doit être un entier positif.');
+      }
+      return this.searches.listJobs(parsedSearchId);
+    }
+    if (page < 1) throw new BadRequestException('Le numéro de page doit être supérieur à zéro.');
+    if (limit < 1 || limit > 30) {
+      throw new BadRequestException('Le nombre d’offres par page doit être compris entre 1 et 30.');
+    }
+    if (applied !== undefined && applied !== 'true' && applied !== 'false') {
+      throw new BadRequestException('Le paramètre applied doit valoir true ou false.');
+    }
+    return this.searches.listAllJobsPage(page, limit, applied === 'true');
+  }
+
+  @Get('jobs/stats')
+  @ApiTags('jobs')
+  @ApiOperation({ summary: 'Récupérer les statistiques agrégées des offres' })
+  @ApiOkResponse({ type: DashboardStatsResponseDto })
+  getDashboardStats(): Promise<DashboardStats> {
+    return this.searches.getDashboardStats();
   }
 
   @Patch('jobs/:id/application')

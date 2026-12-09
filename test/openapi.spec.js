@@ -14,6 +14,7 @@ test('OpenAPI YAML documents every public route and its request contract', () =>
   assert.ok(spec.paths['/api/searches/{id}/run']?.post, 'Missing POST /api/searches/{id}/run');
   assert.ok(spec.paths['/api/searches/{id}']?.delete, 'Missing DELETE /api/searches/{id}');
   assert.ok(spec.paths['/api/jobs']?.get, 'Missing GET /api/jobs');
+  assert.ok(spec.paths['/api/jobs/stats']?.get, 'Missing GET /api/jobs/stats');
   assert.ok(spec.paths['/api/jobs/{id}/application']?.patch, 'Missing PATCH /api/jobs/{id}/application');
   assert.ok(spec.paths['/api/jobs/{id}/rejection']?.patch, 'Missing PATCH /api/jobs/{id}/rejection');
   assert.deepEqual(spec.components.schemas.CreateSearchDto.required, ['title', 'location']);
@@ -23,4 +24,7 @@ test('OpenAPI YAML documents every public route and its request contract', () =>
   assert.ok(Object.hasOwn(spec.components.schemas.JobResponseDto.properties, 'appliedAt'));
   assert.ok(Object.hasOwn(spec.components.schemas.JobResponseDto.properties, 'rejectedAt'));
   assert.ok(Object.hasOwn(spec.components.schemas.JobResponseDto.properties, 'searchIds'));
+  assert.ok(Object.hasOwn(spec.components.schemas.JobPageResponseDto.properties, 'items'));
+  assert.ok(spec.paths['/api/jobs'].get.parameters.some((parameter) => parameter.name === 'page'));
+  assert.ok(spec.paths['/api/jobs'].get.parameters.some((parameter) => parameter.name === 'limit'));
 });

@@ -4,6 +4,7 @@ import {
   Entity,
   JoinTable,
   JoinColumn,
+  Index,
   ManyToMany,
   ManyToOne,
   OneToMany,
@@ -44,6 +45,7 @@ export class SearchEntity {
 
 @Entity()
 @Unique('UQ_jobs_offer_identity', ['url', 'title', 'company'])
+@Index('IDX_job_entity_foundAt_id', ['foundAt', 'id'])
 export class JobEntity {
   @PrimaryGeneratedColumn()
   id: number;

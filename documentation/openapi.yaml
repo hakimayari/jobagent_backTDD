@@ -71,13 +71,34 @@ paths:
   /api/jobs:
     get:
       operationId: SearchesController_listJobs
-      summary: Lister les offres enregistrées
+      summary: Lister les offres enregistrées par page
       parameters:
         - name: searchId
           required: false
           in: query
-          description: Filtrer les offres par identifiant de recherche
+          description: Filtrer les offres par identifiant de recherche (réponse sous forme
+            de tableau)
           schema:
+            type: number
+        - name: applied
+          required: false
+          in: query
+          description: Ne retourner que les offres postulées
+          schema:
+            type: boolean
+        - name: limit
+          required: false
+          in: query
+          schema:
+            type: integer
+            default: 30
+            minimum: 1
+            maximum: 30
+        - name: page
+          required: false
+          in: query
+          schema:
+            example: 1
             type: number
       responses:
         "200":
@@ -85,9 +106,26 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/JobResponseDto"
+                oneOf:
+                  - type: array
+                    items:
+                      $ref: "#/components/schemas/JobResponseDto"
+                  - $ref: "#/components/schemas/JobPageResponseDto"
+      tags:
+        - searches
+        - jobs
+  /api/jobs/stats:
+    get:
+      operationId: SearchesController_getDashboardStats
+      summary: Récupérer les statistiques agrégées des offres
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStatsResponseDto"
       tags:
         - searches
         - jobs
@@ -269,6 +307,103 @@ components:
         - foundAt
         - appliedAt
         - rejectedAt
+    JobPageResponseDto:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobResponseDto"
+        total:
+          type: number
+          example: 1000
+          nullable: true
+        page:
+          type: number
+          example: 1
+        limit:
+          type: number
+          example: 30
+          maximum: 30
+        totalPages:
+          type: number
+          example: 34
+          nullable: true
+      required:
+        - items
+        - total
+        - page
+        - limit
+        - totalPages
+    DashboardSearchStatsResponseDto:
+      type: object
+      properties:
+        searchId:
+          type: number
+          example: 1
+        title:
+          type: string
+          example: Développeur web
+        location:
+          type: string
+          example: Lyon
+        totalOffers:
+          type: number
+          example: 50
+        appliedOffers:
+          type: number
+          example: 10
+        rejectedOffers:
+          type: number
+          example: 2
+        waitingOffers:
+          type: number
+          example: 8
+        notAppliedOffers:
+          type: number
+          example: 40
+      required:
+        - searchId
+        - title
+        - location
+        - totalOffers
+        - appliedOffers
+        - rejectedOffers
+        - waitingOffers
+        - notAppliedOffers
+    DashboardStatsResponseDto:
+      type: object
+      properties:
+        totalOffers:
+          type: number
+          example: 1000
+        appliedOffers:
+          type: number
+          example: 100
+        rejectedOffers:
+          type: number
+          example: 10
+        waitingOffers:
+          type: number
+          example: 90
+        notAppliedOffers:
+          type: number
+          example: 900
+        rejectionRate:
+          type: number
+          example: 10
+        bySearch:
+          type: array
+          items:
+            $ref: "#/components/schemas/DashboardSearchStatsResponseDto"
+      required:
+        - totalOffers
+        - appliedOffers
+        - rejectedOffers
+        - waitingOffers
+        - notAppliedOffers
+        - rejectionRate
+        - bySearch
     UpdateJobApplicationDto:
       type: object
       properties:

@@ -1,4 +1,4 @@
-import { FoundJob, Job } from '../domain/job';
+import { DashboardStats, FoundJob, Job, JobPage } from '../domain/job';
 import { Search } from '../domain/search';
 import { ApplicationLoggerPort } from './ports/application-logger.port';
 import { JobFinderPort } from './ports/job-finder.port';
@@ -45,8 +45,16 @@ export class SearchApplicationService {
     }
   }
 
-  listJobs(searchId?: number): Promise<Job[]> {
+  listJobs(searchId: number): Promise<Job[]> {
     return this.jobs.findAll(searchId);
+  }
+
+  listAllJobsPage(page: number, limit: number, appliedOnly = false): Promise<JobPage> {
+    return this.jobs.findPage(page, limit, appliedOnly);
+  }
+
+  getDashboardStats(): Promise<DashboardStats> {
+    return this.jobs.getDashboardStats();
   }
 
   setJobApplicationStatus(id: number, applied: boolean): Promise<Job | null> {

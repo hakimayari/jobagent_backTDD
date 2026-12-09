@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { JobRepositoryPort } from '../../../application/ports/job-repository.port';
-import { FoundJob, Job } from '../../../domain/job';
+import { DashboardStats, FoundJob, Job, JobPage } from '../../../domain/job';
 import { JobEntity } from './typeorm.entities';
 
 @Injectable()
@@ -37,17 +37,109 @@ export class TypeOrmJobRepository implements JobRepositoryPort {
       .execute();
   }
 
-  async findAll(searchId?: number): Promise<Job[]> {
+  async findAll(searchId: number): Promise<Job[]> {
+    if (!Number.isInteger(searchId) || searchId < 1) {
+      throw new Error('Un identifiant de recherche valide est requis.');
+    }
+
     const query = this.repository.createQueryBuilder('job')
       .leftJoinAndSelect('job.searches', 'allSearches')
-      .orderBy('job.foundAt', 'DESC');
-    if (searchId !== undefined) {
-      query
-        .innerJoin('job.searches', 'matchingSearches', 'matchingSearches.id = :searchId', { searchId })
-        .take(500);
-    }
+      .innerJoin('job.searches', 'matchingSearches', 'matchingSearches.id = :searchId', { searchId })
+      .orderBy('job.foundAt', 'DESC')
+      .take(500);
     const rows = await query.getMany();
     return rows.map((row) => this.toDomain(row));
+  }
+
+  async findPage(page: number, limit: number, appliedOnly = false): Promise<JobPage> {
+    const query = this.repository.createQueryBuilder('job')
+      .leftJoinAndSelect('job.searches', 'allSearches');
+    if (appliedOnly) query.where('job.appliedAt IS NOT NULL');
+    query.orderBy('job.foundAt', 'DESC')
+      .addOrderBy('job.id', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    let rows: JobEntity[];
+    let total: number | null = null;
+    if (page === 1) {
+      [rows, total] = await query.getManyAndCount();
+    } else {
+      rows = await query.getMany();
+    }
+
+    return {
+      items: rows.map((row) => this.toDomain(row)),
+      total,
+      page,
+      limit,
+      totalPages: total === null ? null : Math.max(1, Math.ceil(total / limit)),
+    };
+  }
+
+  async getDashboardStats(): Promise<DashboardStats> {
+    const [totalsRows, searchRows] = await Promise.all([
+      this.repository.query(`
+        SELECT
+          COUNT(*) AS "totalOffers",
+          COUNT(*) FILTER (WHERE "appliedAt" IS NOT NULL) AS "appliedOffers",
+          COUNT(*) FILTER (
+            WHERE "appliedAt" IS NOT NULL AND "rejectedAt" IS NOT NULL
+          ) AS "rejectedOffers"
+        FROM "job_entity"
+      `),
+      this.repository.query(`
+        WITH job_search_pairs AS (
+          SELECT "id" AS "jobId", "searchId" FROM "job_entity"
+          UNION
+          SELECT "jobId", "searchId" FROM "job_searches"
+        )
+        SELECT
+          search.id AS "searchId",
+          search.title AS title,
+          search.location AS location,
+          COUNT(job.id) AS "totalOffers",
+          COUNT(job.id) FILTER (WHERE job."appliedAt" IS NOT NULL) AS "appliedOffers",
+          COUNT(job.id) FILTER (
+            WHERE job."appliedAt" IS NOT NULL AND job."rejectedAt" IS NOT NULL
+          ) AS "rejectedOffers"
+        FROM "search_entity" AS search
+        LEFT JOIN job_search_pairs ON job_search_pairs."searchId" = search.id
+        LEFT JOIN "job_entity" AS job ON job.id = job_search_pairs."jobId"
+        GROUP BY search.id, search.title, search.location
+        ORDER BY COUNT(job.id) DESC, search.id ASC
+      `),
+    ]);
+
+    const totals = totalsRows[0] ?? {};
+    const totalOffers = Number(totals.totalOffers ?? 0);
+    const appliedOffers = Number(totals.appliedOffers ?? 0);
+    const rejectedOffers = Number(totals.rejectedOffers ?? 0);
+    const bySearch = searchRows.map((row) => {
+      const searchTotal = Number(row.totalOffers);
+      const searchApplied = Number(row.appliedOffers);
+      const searchRejected = Number(row.rejectedOffers);
+      return {
+        searchId: Number(row.searchId),
+        title: row.title,
+        location: row.location,
+        totalOffers: searchTotal,
+        appliedOffers: searchApplied,
+        rejectedOffers: searchRejected,
+        waitingOffers: searchApplied - searchRejected,
+        notAppliedOffers: searchTotal - searchApplied,
+      };
+    });
+
+    return {
+      totalOffers,
+      appliedOffers,
+      rejectedOffers,
+      waitingOffers: appliedOffers - rejectedOffers,
+      notAppliedOffers: totalOffers - appliedOffers,
+      rejectionRate: appliedOffers === 0 ? 0 : Math.round((rejectedOffers / appliedOffers) * 100),
+      bySearch,
+    };
   }
 
   async updateApplicationStatus(id: number, appliedAt: Date | null): Promise<Job | null> {

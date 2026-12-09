@@ -26,6 +26,7 @@ import { TypeOrmJobRepository } from './adapters/outbound/persistence/typeorm-jo
 import { SearchEntity, JobEntity } from './adapters/outbound/persistence/typeorm.entities';
 import { TypeOrmSearchRepository } from './adapters/outbound/persistence/typeorm-search.repository';
 import { MergeDuplicateJobs1796640000000 } from './adapters/outbound/persistence/migrations/MergeDuplicateJobs1796640000000';
+import { AddJobListIndexes1796740000000 } from './adapters/outbound/persistence/migrations/AddJobListIndexes1796740000000';
 
 @Module({
   imports: [
@@ -41,7 +42,7 @@ import { MergeDuplicateJobs1796640000000 } from './adapters/outbound/persistence
         password: c.get('DB_PASSWORD', 'jobagent'),
         database: c.get('DB_NAME', 'jobagent'),
         entities: [SearchEntity, JobEntity],
-        migrations: [MergeDuplicateJobs1796640000000],
+        migrations: [MergeDuplicateJobs1796640000000, AddJobListIndexes1796740000000],
         migrationsRun: true,
         synchronize: true, // dev uniquement : utiliser des migrations en production
       }),

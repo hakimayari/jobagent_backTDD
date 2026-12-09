@@ -166,6 +166,41 @@ test('job rejection status can be marked and cleared', async () => {
   assert.equal(unmarked.rejectedAt, null);
 });
 
+test('listAllJobsPage delegates pagination and filters to the job repository', async () => {
+  const request = { page: 2, limit: 30, appliedOnly: true };
+  let actualRequest;
+  const { service } = createHarness({
+    jobs: {
+      findPage: async (page, limit, appliedOnly) => {
+        actualRequest = { page, limit, appliedOnly };
+        return { items: [], total: 0, page, limit, totalPages: 1 };
+      },
+    },
+  });
+
+  const result = await service.listAllJobsPage(request.page, request.limit, request.appliedOnly);
+
+  assert.deepEqual(actualRequest, request);
+  assert.deepEqual(result, { items: [], total: 0, page: 2, limit: 30, totalPages: 1 });
+});
+
+test('getDashboardStats delegates to aggregated repository data', async () => {
+  const stats = {
+    totalOffers: 0,
+    appliedOffers: 0,
+    rejectedOffers: 0,
+    waitingOffers: 0,
+    notAppliedOffers: 0,
+    rejectionRate: 0,
+    bySearch: [],
+  };
+  const { service } = createHarness({
+    jobs: { getDashboardStats: async () => stats },
+  });
+
+  assert.equal(await service.getDashboardStats(), stats);
+});
+
 test('runSearch records finder failures instead of reporting success', async () => {
   const failure = new Error('Gemini unavailable');
   const events = [];

@@ -2,7 +2,13 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { TypeOrmJobRepository } = require('../dist/adapters/outbound/persistence/typeorm-job.repository');
 
-test('findAll without a search id does not cap the saved offers', async () => {
+test('findAll requires a search id to avoid an unbounded offer query', async () => {
+  const repository = new TypeOrmJobRepository({});
+
+  await assert.rejects(repository.findAll(), /identifiant de recherche valide/);
+});
+
+test('findAll filters by a search id and caps the result size', async () => {
   const calls = [];
   const query = {
     leftJoinAndSelect: (relation, alias) => { calls.push(['leftJoinAndSelect', relation, alias]); return query; },
@@ -18,12 +24,121 @@ test('findAll without a search id does not cap the saved offers', async () => {
     createQueryBuilder: () => query,
   });
 
-  await repository.findAll();
+  await repository.findAll(7);
 
   assert.deepEqual(calls, [
     ['leftJoinAndSelect', 'job.searches', 'allSearches'],
+    ['innerJoin', 'job.searches', 'matchingSearches', 'matchingSearches.id = :searchId', { searchId: 7 }],
     ['orderBy', 'job.foundAt', 'DESC'],
+    ['take', 500],
   ]);
+});
+
+test('findPage retrieves later pages with a stable sort and optional application filter without recounting', async () => {
+  const calls = [];
+  const row = {
+    id: 31,
+    title: 'Développeur',
+    company: 'Acme',
+    url: 'https://acme.example/job',
+    searchId: 7,
+    foundAt: new Date('2026-12-02T10:00:00Z'),
+    appliedAt: new Date('2026-12-03T10:00:00Z'),
+    rejectedAt: null,
+    searches: [{ id: 7 }],
+  };
+  const query = {
+    leftJoinAndSelect: (relation, alias) => { calls.push(['leftJoinAndSelect', relation, alias]); return query; },
+    where: (condition) => { calls.push(['where', condition]); return query; },
+    orderBy: (column, direction) => { calls.push(['orderBy', column, direction]); return query; },
+    addOrderBy: (column, direction) => { calls.push(['addOrderBy', column, direction]); return query; },
+    skip: (count) => { calls.push(['skip', count]); return query; },
+    take: (count) => { calls.push(['take', count]); return query; },
+    getMany: async () => [row],
+  };
+  const repository = new TypeOrmJobRepository({
+    createQueryBuilder: () => query,
+  });
+
+  const result = await repository.findPage(2, 30, true);
+
+  assert.deepEqual(calls, [
+    ['leftJoinAndSelect', 'job.searches', 'allSearches'],
+    ['where', 'job.appliedAt IS NOT NULL'],
+    ['orderBy', 'job.foundAt', 'DESC'],
+    ['addOrderBy', 'job.id', 'DESC'],
+    ['skip', 30],
+    ['take', 30],
+  ]);
+  assert.equal(result.total, null);
+  assert.equal(result.page, 2);
+  assert.equal(result.limit, 30);
+  assert.equal(result.totalPages, null);
+  assert.equal(result.items[0].id, 31);
+});
+
+test('findPage counts offers only when loading the first page', async () => {
+  const calls = [];
+  const query = {
+    leftJoinAndSelect: () => query,
+    orderBy: () => query,
+    addOrderBy: () => query,
+    skip: (count) => { calls.push(['skip', count]); return query; },
+    take: (count) => { calls.push(['take', count]); return query; },
+    getManyAndCount: async () => [[], 61],
+  };
+  const repository = new TypeOrmJobRepository({
+    createQueryBuilder: () => query,
+  });
+
+  const result = await repository.findPage(1, 30);
+
+  assert.deepEqual(calls, [['skip', 0], ['take', 30]]);
+  assert.equal(result.total, 61);
+  assert.equal(result.totalPages, 3);
+});
+
+test('getDashboardStats returns aggregate counts without loading job entities', async () => {
+  const queries = [];
+  const repository = new TypeOrmJobRepository({
+    query: async (sql) => {
+      queries.push(sql);
+      if (sql.includes('COUNT(*) AS "totalOffers"')) {
+        return [{ totalOffers: '4', appliedOffers: '3', rejectedOffers: '1' }];
+      }
+      return [{
+        searchId: '7',
+        title: 'Développeur',
+        location: 'Lyon',
+        totalOffers: '4',
+        appliedOffers: '3',
+        rejectedOffers: '1',
+      }];
+    },
+  });
+
+  const stats = await repository.getDashboardStats();
+
+  assert.equal(queries.length, 2);
+  assert.ok(queries.every((query) => query.includes('COUNT')));
+  assert.deepEqual(stats, {
+    totalOffers: 4,
+    appliedOffers: 3,
+    rejectedOffers: 1,
+    waitingOffers: 2,
+    notAppliedOffers: 1,
+    rejectionRate: 33,
+    bySearch: [{
+      searchId: 7,
+      title: 'Développeur',
+      location: 'Lyon',
+      totalOffers: 4,
+      appliedOffers: 3,
+      rejectedOffers: 1,
+      waitingOffers: 2,
+      notAppliedOffers: 1,
+    }],
+  });
 });
 
 test('findAll filters by any linked search while loading all search associations', async () => {
@@ -46,8 +161,8 @@ test('findAll filters by any linked search while loading all search associations
 
   assert.deepEqual(calls, [
     ['leftJoinAndSelect', 'job.searches', 'allSearches'],
-    ['orderBy', 'job.foundAt', 'DESC'],
     ['innerJoin', 'job.searches', 'matchingSearches', 'matchingSearches.id = :searchId', { searchId: 7 }],
+    ['orderBy', 'job.foundAt', 'DESC'],
     ['take', 500],
   ]);
 });
