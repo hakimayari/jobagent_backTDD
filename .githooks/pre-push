@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root"
+
+printf '\n[pre-push] Vérification des tests backend...\n'
+if ! npm test; then
+  printf '\n[pre-push] ÉCHEC : les tests backend ne passent pas. Push annulé.\n' >&2
+  exit 1
+fi
+
+printf '\n[pre-push] Tous les contrôles backend ont réussi. Push autorisé.\n'
