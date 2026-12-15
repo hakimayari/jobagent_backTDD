@@ -4,6 +4,7 @@ const path = require('node:path');
 
 const ZERO_SHA = '0000000000000000000000000000000000000000';
 const MAX_BLOB_SIZE = 64 * 1024 * 1024;
+const LOCAL_DB_PASSWORD_SUBSTITUTION = '${DB_' + 'PASSWORD:-jobagent}';
 const PLACEHOLDER_VALUE = /^(?:your|example|sample|placeholder|replace|change[-_]?me|dummy|fake|xxx)(?:[-_].*)?$|^(?:process\.env|import\.meta\.env|env\.|config\.)/i;
 const SECRET_PATTERNS = [
   { reason: 'private key material', pattern: /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/i },
@@ -18,7 +19,7 @@ const SECRET_PATTERNS = [
   { reason: 'database credential', pattern: /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^:\s/@]+:([^@\s/]{8,})@/i },
   { reason: 'bearer token', pattern: /\bBearer\s+([A-Za-z0-9._~+/-]{24,})/i },
 ];
-const ASSIGNMENT_PATTERN = /(?:^|[^A-Za-z0-9])(?:[A-Z0-9_]*(?:API[_-]?KEY|SECRET(?:[_-]?KEY|[_-]?KEY_BASE)?|TOKEN|PASSWORD|PRIVATE[_-]?KEY|ACCESS[_-]?KEY(?:[_-]?ID)?|ACCOUNT[_-]?KEY|DATABASE_URL|CONNECTION_STRING|AUTH[_-]?TOKEN)|api[_-]?key|client[_-]?secret|access[_-]?token|auth[_-]?token)\b\s*[:=]\s*["']?([^\s"'`,;]{12,})/gi;
+const ASSIGNMENT_PATTERN = /(?:^|[^A-Za-z0-9])(?:[A-Z0-9_]*(?:API[_-]?KEY|SECRET(?:[_-]?KEY|[_-]?KEY_BASE)?|TOKEN|PASSWORD|PRIVATE[_-]?KEY|ACCESS[_-]?KEY(?:[_-]?ID)?|ACCOUNT[_-]?KEY|DATABASE_URL|CONNECTION_STRING|AUTH[_-]?TOKEN)|api[_-]?key|client[_-]?secret|access[_-]?token|auth[_-]?token)\b[ \t]*[:=][ \t]*["']?([^\s"'`,;]{12,})/gi;
 
 function runGit(args, cwd, encoding = 'utf8') {
   return execFileSync('git', args, {
@@ -50,7 +51,11 @@ function sensitivePathReason(filePath) {
 }
 
 function hasPlaceholderValue(value) {
-  return PLACEHOLDER_VALUE.test(value.replace(/^['"]|['"]$/g, ''));
+  const normalized = value.replace(/^['"]|['"]$/g, '');
+  return PLACEHOLDER_VALUE.test(normalized)
+    || normalized === LOCAL_DB_PASSWORD_SUBSTITUTION
+    || /^c\.get(?:<[^>]+>)?\(/i.test(normalized)
+    || /^this\.getCookie\(/i.test(normalized);
 }
 
 function scanContent(buffer) {

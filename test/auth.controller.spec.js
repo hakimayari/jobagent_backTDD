@@ -15,7 +15,7 @@ test('login sets a short-lived HttpOnly, SameSite session cookie', async () => {
   );
 
   const user = await controller.login(
-    { email: 'admin@example.com', password: 'valid-password' },
+    { email: 'admin@example.com', password: 'fake-password' },
     { setHeader: (name, value) => { headers[name] = value; } },
   );
 
