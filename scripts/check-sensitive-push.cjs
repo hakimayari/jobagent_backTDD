@@ -5,6 +5,7 @@ const path = require('node:path');
 const ZERO_SHA = '0000000000000000000000000000000000000000';
 const MAX_BLOB_SIZE = 64 * 1024 * 1024;
 const LOCAL_DB_PASSWORD_SUBSTITUTION = '${DB_' + 'PASSWORD:-jobagent}';
+const TEST_PASSWORD_FIXTURES = new Set(['valid-password', 'wrong-password', 'a-long-password']);
 const PLACEHOLDER_VALUE = /^(?:your|example|sample|placeholder|replace|change[-_]?me|dummy|fake|xxx)(?:[-_].*)?$|^(?:process\.env|import\.meta\.env|env\.|config\.)/i;
 const SECRET_PATTERNS = [
   { reason: 'private key material', pattern: /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/i },
@@ -50,28 +51,29 @@ function sensitivePathReason(filePath) {
   return null;
 }
 
-function hasPlaceholderValue(value) {
+function hasPlaceholderValue(value, filePath) {
   const normalized = value.replace(/^['"]|['"]$/g, '');
   return PLACEHOLDER_VALUE.test(normalized)
+    || (filePath.startsWith('test/') && TEST_PASSWORD_FIXTURES.has(normalized))
     || normalized === LOCAL_DB_PASSWORD_SUBSTITUTION
     || /^c\.get(?:<[^>]+>)?\(/i.test(normalized)
     || /^this\.getCookie\(/i.test(normalized);
 }
 
-function scanContent(buffer) {
+function scanContent(buffer, filePath) {
   if (buffer.includes(0)) return null;
   const content = buffer.toString('utf8');
 
   for (const { reason, pattern } of SECRET_PATTERNS) {
     const match = pattern.exec(content);
     pattern.lastIndex = 0;
-    if (match && !hasPlaceholderValue(match[1] ?? match[0])) return reason;
+    if (match && !hasPlaceholderValue(match[1] ?? match[0], filePath)) return reason;
   }
 
   ASSIGNMENT_PATTERN.lastIndex = 0;
   let match;
   while ((match = ASSIGNMENT_PATTERN.exec(content)) !== null) {
-    if (!hasPlaceholderValue(match[1])) return 'credential-like value';
+    if (!hasPlaceholderValue(match[1], filePath)) return 'credential-like value';
   }
   ASSIGNMENT_PATTERN.lastIndex = 0;
   return null;
@@ -105,7 +107,7 @@ function scanRef(localSha, remoteSha, cwd = process.cwd()) {
       }
 
       const content = runGit(['show', `${commit}:${filePath}`], cwd, 'buffer');
-      const contentReason = scanContent(content);
+      const contentReason = scanContent(content, filePath);
       if (contentReason) findings.push({ commit, path: filePath, reason: contentReason });
     }
   }

@@ -108,6 +108,27 @@ test('scanRef allows empty environment placeholders followed by other variables'
   assert.deepEqual(scanRef(pushedCommit, repository.base, repository.directory), []);
 });
 
+test('scanRef allows known password fixtures only in test sources', (t) => {
+  const repository = createRepository(t);
+  const fixture = [
+    'const password = "',
+    'valid-password',
+    '";\nconst password = "',
+    'wrong-password',
+    '";\n',
+  ].join('');
+  repository.commitFile('test/login.spec.js', fixture);
+  const pushedCommit = repository.commitFile(
+    'src/config.ts',
+    ['const password = "', 'valid-password', '";\n'].join(''),
+  );
+
+  const findings = scanRef(pushedCommit, repository.base, repository.directory);
+
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].path, 'src/config.ts');
+});
+
 test('scanRef allows configuration lookups and environment substitutions', (t) => {
   const repository = createRepository(t);
   repository.commitFile(
