@@ -61,12 +61,12 @@ test('extraction prompt explicitly allows multiple offers from listing pages', (
   assert.match(prompt, /Entreprise non précisée/i);
 });
 
-test('withGeminiRetry retries transient failures with exponential delays', async () => {
+test('withGeminiRetry retries transient failures up to five attempts with exponential delays', async () => {
   let attempts = 0;
   const delays = [];
   const result = await withGeminiRetry(async () => {
     attempts++;
-    if (attempts < 3) {
+    if (attempts < 5) {
       const error = new Error('temporarily unavailable');
       error.status = 503;
       throw error;
@@ -75,8 +75,8 @@ test('withGeminiRetry retries transient failures with exponential delays', async
   }, async (delay) => delays.push(delay));
 
   assert.equal(result, 'success');
-  assert.equal(attempts, 3);
-  assert.deepEqual(delays, [1000, 2000]);
+  assert.equal(attempts, 5);
+  assert.deepEqual(delays, [1000, 2000, 4000, 8000]);
 });
 
 test('withGeminiRetry does not retry permanent API errors', async () => {
@@ -92,7 +92,7 @@ test('withGeminiRetry does not retry permanent API errors', async () => {
   assert.equal(attempts, 1);
 });
 
-test('withGeminiRetry stops after three transient attempts', async () => {
+test('withGeminiRetry stops after five transient attempts', async () => {
   let attempts = 0;
   const delays = [];
   const error = new Error('service unavailable');
@@ -103,8 +103,8 @@ test('withGeminiRetry stops after three transient attempts', async () => {
     throw error;
   }, async (delay) => delays.push(delay)), (caught) => caught === error);
 
-  assert.equal(attempts, 3);
-  assert.deepEqual(delays, [1000, 2000]);
+  assert.equal(attempts, 5);
+  assert.deepEqual(delays, [1000, 2000, 4000, 8000]);
 });
 
 test('withGeminiRetry recognizes Gemini UNAVAILABLE response errors', async () => {

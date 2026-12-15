@@ -11,6 +11,7 @@ import {
   ApiProperty,
   ApiPropertyOptional,
   ApiQuery,
+  ApiSecurity,
   ApiTags,
   getSchemaPath,
 } from '@nestjs/swagger';
@@ -189,6 +190,7 @@ class DashboardStatsResponseDto implements DashboardStats {
 
 @Controller()
 @ApiTags('searches')
+@ApiSecurity('jobagentSession')
 export class SearchesController {
   constructor(private readonly searches: SearchApplicationService) {}
 

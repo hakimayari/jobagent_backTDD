@@ -6,8 +6,14 @@ export function createOpenApiDocument(app: INestApplication) {
     .setTitle('JobAgent API')
     .setDescription('API de recherche et de consultation des offres d’emploi.')
     .setVersion('1.0.0')
+    .addSecurity('jobagentSession', {
+      type: 'apiKey',
+      in: 'cookie',
+      name: 'jobagent_access',
+    })
     .addTag('searches', 'Gestion des recherches d’offres')
     .addTag('jobs', 'Consultation des offres enregistrées')
+    .addTag('authentication', 'Session administrateur')
     .build();
 
   return SwaggerModule.createDocument(app, config);

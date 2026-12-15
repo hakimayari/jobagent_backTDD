@@ -7,13 +7,15 @@ L'agent se relance **tous les jours à 8h (Europe/Paris)** pour toutes les reche
 
 ## Démarrage
 ```bash
-docker compose up -d                 # PostgreSQL
-
 cd backend
-cp .env.example .env                 # puis renseigner GEMINI_API_KEY et TAVILY_API_KEY
+cp .env.example .env                 # configurer DB_PASSWORD, clés API et JWT_SECRET
+docker compose up -d                 # PostgreSQL, publié sur localhost uniquement
 npm install
 npm run start:dev                    # http://localhost:3000/api
 # Documentation interactive : http://localhost:3000/api-docs
+# Au premier démarrage, le backend applique les migrations.
+# Dans un second terminal backend, après le démarrage du serveur :
+# npm run admin:create               # saisie masquée du mot de passe admin
 
 cd ../frontend
 npm install
@@ -21,17 +23,21 @@ npm start                            # http://localhost:4200
 ```
 
 Créez `GEMINI_API_KEY` dans [Google AI Studio](https://aistudio.google.com/api-keys) et `TAVILY_API_KEY` dans [Tavily](https://app.tavily.com/home), puis renseignez-les dans `backend/.env`.
+Générez aussi un secret JWT aléatoire d'au moins 32 octets avec `node -e "console.log(require('crypto').randomBytes(64).toString('base64'))"`, puis placez-le dans `JWT_SECRET` avant de lancer le serveur. Le secret et les identifiants restent dans le fichier `.env` local, jamais dans le frontend ou dans Git.
 
 ## Utilisation
-1. Dans l'onglet **Recherche**, saisir l'intitulé (ex. « développeur web ») et le lieu (ex. « Lyon »), puis **Lancer l'agent**.
-2. La recherche est enregistrée : l'agent la relancera automatiquement chaque matin à 8h.
-3. L'onglet **Toutes les offres** affiche les offres enregistrées en base pour l'ensemble des recherches.
-4. Utilisez l'icône stylo d'une carte pour marquer une offre comme postulée; elle reste dans sa liste et apparaît également dans l'onglet **Postulé**. Son statut est conservé en base.
-5. Les nouvelles offres sont ajoutées en base; le dédoublonnage combine l'URL source, le titre et l'entreprise afin de garder plusieurs annonces d'une même page de résultats.
+1. Ouvrez `http://localhost:4200` et connectez-vous avec le compte administrateur `ayari.hakim1@gmail.com`.
+2. Le backend stocke uniquement le hash bcrypt du mot de passe. La session utilise un cookie JWT `HttpOnly`, `SameSite=Strict`, avec expiration après une heure.
+3. Dans l'onglet **Recherche**, saisir l'intitulé (ex. « développeur web ») et le lieu (ex. « Lyon »), puis **Lancer l'agent**.
+4. La recherche est enregistrée : l'agent la relancera automatiquement chaque matin à 8h.
+5. L'onglet **Toutes les offres** affiche les offres enregistrées en base pour l'ensemble des recherches.
+6. Utilisez l'icône stylo d'une carte pour marquer une offre comme postulée; elle reste dans sa liste et apparaît également dans l'onglet **Postulé**. Son statut est conservé en base.
+7. Les nouvelles offres sont ajoutées en base; le dédoublonnage combine l'URL source, le titre et l'entreprise afin de garder plusieurs annonces d'une même page de résultats.
 
 ## Structure
 - `backend/src/domain/` : modèles et règles métier, sans dépendance framework ou base de données
 - `backend/src/application/` : cas d'usage et ports (recherche, offres, agent, journalisation)
+- `backend/src/application/authentication.service.ts` : authentification de l'administrateur
 - `backend/src/adapters/inbound/` : adaptateurs entrants HTTP (NestJS) et cron quotidien
 - `backend/src/adapters/outbound/` : adaptateurs PostgreSQL (TypeORM), recherche Tavily et extraction Gemini
 - `frontend/src/domain/` : types métier partagés par l'interface
@@ -64,7 +70,9 @@ npm run openapi:generate
 ```
 
 ## Notes
-- `synchronize: true` crée les tables automatiquement : à remplacer par des migrations en production.
+- Le backend écoute sur `127.0.0.1` par défaut, et PostgreSQL est publié uniquement sur `127.0.0.1:5432`. Pour une exposition distante, configurer un reverse proxy HTTPS, un pare-feu, un secret JWT robuste et `NODE_ENV=production`.
+- `synchronize` est désactivé en production; les migrations créent et mettent à jour le schéma.
+- En production, `DB_USER`, `DB_PASSWORD` et `JWT_SECRET` doivent être configurés; ne pas utiliser les identifiants par défaut du Compose de développement.
 - Chaque exécution consomme des appels API Tavily et Gemini; vérifiez leurs tarifs et limites avant d'augmenter le volume de recherches.
-- Les erreurs temporaires Gemini (408, 429 et 5xx transitoires) sont retentées jusqu'à 3 fois, avec des attentes de 1 puis 2 secondes; les erreurs de clé ou de configuration ne sont pas retentées.
+- Les erreurs temporaires Gemini (408, 429 et 5xx transitoires) sont retentées jusqu'à 5 tentatives, avec des attentes de 1, 2, 4 puis 8 secondes; les erreurs de clé ou de configuration ne sont pas retentées.
 - Vérifiez toujours l'offre sur le site de l'entreprise : l'IA peut se tromper ou renvoyer une offre expirée.

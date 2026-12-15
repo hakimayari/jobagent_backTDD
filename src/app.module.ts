@@ -1,13 +1,17 @@
 import { Logger, Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { JwtModule } from '@nestjs/jwt';
 import { ScheduleModule } from '@nestjs/schedule';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import {
+  ADMIN_USER_REPOSITORY,
   APPLICATION_LOGGER,
   JOB_FINDER,
   JOB_EXTRACTOR,
   JOB_REPOSITORY,
   JOB_SEARCH,
+  PASSWORD_HASHER,
   SEARCH_REPOSITORY,
 } from './application/ports/injection-tokens';
 import type { ApplicationLoggerPort } from './application/ports/application-logger.port';
@@ -16,46 +20,79 @@ import type { JobFinderPort } from './application/ports/job-finder.port';
 import type { JobRepositoryPort } from './application/ports/job-repository.port';
 import type { JobSearchPort } from './application/ports/job-search.port';
 import type { SearchRepositoryPort } from './application/ports/search-repository.port';
+import { AuthenticationService } from './application/authentication.service';
 import { JobResearchService } from './application/job-research.service';
 import { SearchApplicationService } from './application/search-application.service';
+import { BcryptPasswordHasher } from './adapters/outbound/auth/bcrypt-password-hasher';
 import { GeminiJobExtractor } from './adapters/outbound/agent/gemini-job-extractor';
 import { TavilySearchAdapter } from './adapters/outbound/search/tavily-search.adapter';
 import { DailySearchScheduler } from './adapters/inbound/scheduler/daily-search.scheduler';
+import { AuthController } from './adapters/inbound/http/auth.controller';
+import { JwtAuthGuard } from './adapters/inbound/http/jwt-auth.guard';
 import { SearchesController } from './adapters/inbound/http/searches.controller';
+import { TypeOrmAdminUserRepository } from './adapters/outbound/persistence/typeorm-admin-user.repository';
 import { TypeOrmJobRepository } from './adapters/outbound/persistence/typeorm-job.repository';
-import { SearchEntity, JobEntity } from './adapters/outbound/persistence/typeorm.entities';
+import { AdminUserEntity, SearchEntity, JobEntity } from './adapters/outbound/persistence/typeorm.entities';
 import { TypeOrmSearchRepository } from './adapters/outbound/persistence/typeorm-search.repository';
+import { CreateInitialSchema1796540000000 } from './adapters/outbound/persistence/migrations/CreateInitialSchema1796540000000';
 import { MergeDuplicateJobs1796640000000 } from './adapters/outbound/persistence/migrations/MergeDuplicateJobs1796640000000';
 import { AddJobListIndexes1796740000000 } from './adapters/outbound/persistence/migrations/AddJobListIndexes1796740000000';
+import { CreateAdminUser1796840000000 } from './adapters/outbound/persistence/migrations/CreateAdminUser1796840000000';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ScheduleModule.forRoot(),
+    JwtModule.registerAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const secret = config.get<string>('JWT_SECRET');
+        if (!secret || Buffer.byteLength(secret) < 32) {
+          throw new Error('JWT_SECRET doit contenir au moins 32 octets.');
+        }
+        return { secret, signOptions: { expiresIn: '1h' } };
+      },
+    }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (c: ConfigService) => ({
-        type: 'postgres',
-        host: c.get('DB_HOST', 'localhost'),
-        port: Number(c.get('DB_PORT', 5432)),
-        username: c.get('DB_USER', 'jobagent'),
-        password: c.get('DB_PASSWORD', 'jobagent'),
-        database: c.get('DB_NAME', 'jobagent'),
-        entities: [SearchEntity, JobEntity],
-        migrations: [MergeDuplicateJobs1796640000000, AddJobListIndexes1796740000000],
-        migrationsRun: true,
-        synchronize: true, // dev uniquement : utiliser des migrations en production
-      }),
+      useFactory: (c: ConfigService) => {
+        const production = c.get('NODE_ENV') === 'production';
+        const username = c.get<string>('DB_USER') || (production ? '' : 'jobagent');
+        const password = c.get<string>('DB_PASSWORD') || (production ? '' : 'jobagent');
+        if (production && (!username || !password)) {
+          throw new Error('DB_USER et DB_PASSWORD doivent être configurés en production.');
+        }
+        return {
+          type: 'postgres' as const,
+          host: c.get<string>('DB_HOST') || 'localhost',
+          port: Number(c.get<string>('DB_PORT') || '5432'),
+          username,
+          password,
+          database: c.get<string>('DB_NAME') || 'jobagent',
+          entities: [SearchEntity, JobEntity, AdminUserEntity],
+          migrations: [
+            CreateInitialSchema1796540000000,
+            MergeDuplicateJobs1796640000000,
+            AddJobListIndexes1796740000000,
+            CreateAdminUser1796840000000,
+          ],
+          migrationsRun: true,
+          synchronize: !production,
+        };
+      },
     }),
-    TypeOrmModule.forFeature([SearchEntity, JobEntity]),
+    TypeOrmModule.forFeature([SearchEntity, JobEntity, AdminUserEntity]),
   ],
-  controllers: [SearchesController],
+  controllers: [AuthController, SearchesController],
   providers: [
+    TypeOrmAdminUserRepository,
     TypeOrmSearchRepository,
     TypeOrmJobRepository,
     GeminiJobExtractor,
     TavilySearchAdapter,
     { provide: SEARCH_REPOSITORY, useExisting: TypeOrmSearchRepository },
+    { provide: ADMIN_USER_REPOSITORY, useExisting: TypeOrmAdminUserRepository },
+    { provide: PASSWORD_HASHER, useClass: BcryptPasswordHasher },
     { provide: JOB_REPOSITORY, useExisting: TypeOrmJobRepository },
     { provide: JOB_EXTRACTOR, useExisting: GeminiJobExtractor },
     { provide: JOB_SEARCH, useExisting: TavilySearchAdapter },
@@ -77,6 +114,9 @@ import { AddJobListIndexes1796740000000 } from './adapters/outbound/persistence/
         new SearchApplicationService(searches, jobs, finder, logger),
       inject: [SEARCH_REPOSITORY, JOB_REPOSITORY, JOB_FINDER, APPLICATION_LOGGER],
     },
+    AuthenticationService,
+    JwtAuthGuard,
+    { provide: APP_GUARD, useExisting: JwtAuthGuard },
     DailySearchScheduler,
   ],
 })

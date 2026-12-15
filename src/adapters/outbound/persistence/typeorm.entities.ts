@@ -92,3 +92,19 @@ export class JobEntity {
   @Column({ type: 'timestamptz', nullable: true })
   rejectedAt: Date | null;
 }
+
+@Entity('admin_user')
+@Unique('UQ_admin_user_email', ['email'])
+export class AdminUserEntity {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column({ type: 'varchar', length: 254 })
+  email: string;
+
+  @Column({ type: 'varchar', length: 100 })
+  passwordHash: string;
+
+  @CreateDateColumn()
+  createdAt: Date;
+}

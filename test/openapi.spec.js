@@ -9,6 +9,11 @@ test('OpenAPI YAML documents every public route and its request contract', () =>
   const spec = YAML.parse(contents);
 
   assert.equal(spec.openapi, '3.0.0');
+  assert.ok(spec.paths['/api/auth/login']?.post, 'Missing POST /api/auth/login');
+  assert.ok(spec.paths['/api/auth/me']?.get, 'Missing GET /api/auth/me');
+  assert.ok(spec.paths['/api/auth/logout']?.post, 'Missing POST /api/auth/logout');
+  assert.equal(spec.components.securitySchemes.jobagentSession.name, 'jobagent_access');
+  assert.ok(spec.paths['/api/searches'].get.security.some((entry) => entry.jobagentSession));
   assert.ok(spec.paths['/api/searches']?.get, 'Missing GET /api/searches');
   assert.ok(spec.paths['/api/searches']?.post, 'Missing POST /api/searches');
   assert.ok(spec.paths['/api/searches/{id}/run']?.post, 'Missing POST /api/searches/{id}/run');

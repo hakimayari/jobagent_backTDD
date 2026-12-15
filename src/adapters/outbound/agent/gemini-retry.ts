@@ -13,7 +13,7 @@ export async function withGeminiRetry<T>(
   operation: () => Promise<T>,
   wait: RetryWait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
 ): Promise<T> {
-  const maxAttempts = 3;
+  const maxAttempts = 5;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {

@@ -3,16 +3,25 @@ const path = require('node:path');
 const { Module } = require('@nestjs/common');
 const { NestFactory } = require('@nestjs/core');
 const { SwaggerModule } = require('@nestjs/swagger');
+const { ConfigService } = require('@nestjs/config');
+const { JwtService } = require('@nestjs/jwt');
 const YAML = require('yaml');
+const { AuthController } = require('../dist/adapters/inbound/http/auth.controller');
 const { SearchesController } = require('../dist/adapters/inbound/http/searches.controller');
+const { AuthenticationService } = require('../dist/application/authentication.service');
 const { SearchApplicationService } = require('../dist/application/search-application.service');
 const { createOpenApiDocument } = require('../dist/openapi');
 
 class OpenApiModule {}
 
 Module({
-  controllers: [SearchesController],
-  providers: [{ provide: SearchApplicationService, useValue: {} }],
+  controllers: [AuthController, SearchesController],
+  providers: [
+    { provide: AuthenticationService, useValue: {} },
+    { provide: ConfigService, useValue: {} },
+    { provide: JwtService, useValue: {} },
+    { provide: SearchApplicationService, useValue: {} },
+  ],
 })(OpenApiModule);
 
 async function generate() {

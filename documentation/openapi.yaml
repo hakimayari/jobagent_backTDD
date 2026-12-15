@@ -1,5 +1,57 @@
 openapi: 3.0.0
 paths:
+  /api/auth/login:
+    post:
+      operationId: AuthController_login
+      summary: Ouvrir une session administrateur
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                example:
+                  id: 1
+                  email: admin@example.com
+        "401":
+          description: Identifiants incorrects
+      tags: &a1
+        - authentication
+  /api/auth/me:
+    get:
+      operationId: AuthController_current
+      summary: Vérifier la session administrateur
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                example:
+                  id: 1
+                  email: admin@example.com
+      tags: *a1
+      security:
+        - jobagentSession: []
+  /api/auth/logout:
+    post:
+      operationId: AuthController_logout
+      summary: Fermer la session administrateur
+      parameters: []
+      responses:
+        "204":
+          description: ""
+      tags: *a1
+      security:
+        - jobagentSession: []
   /api/searches:
     get:
       operationId: SearchesController_list
@@ -14,8 +66,10 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/SearchResponseDto"
-      tags: &a1
+      tags: &a2
         - searches
+      security: &a3
+        - jobagentSession: []
     post:
       operationId: SearchesController_create
       summary: Créer une recherche et lancer son exécution
@@ -33,7 +87,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SearchResponseDto"
-      tags: *a1
+      tags: *a2
+      security: *a3
   /api/searches/{id}/run:
     post:
       operationId: SearchesController_run
@@ -52,7 +107,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SearchResponseDto"
-      tags: *a1
+      tags: *a2
+      security: *a3
   /api/searches/{id}:
     delete:
       operationId: SearchesController_remove
@@ -67,7 +123,8 @@ paths:
       responses:
         "204":
           description: Recherche supprimée
-      tags: *a1
+      tags: *a2
+      security: *a3
   /api/jobs:
     get:
       operationId: SearchesController_listJobs
@@ -114,6 +171,7 @@ paths:
       tags:
         - searches
         - jobs
+      security: *a3
   /api/jobs/stats:
     get:
       operationId: SearchesController_getDashboardStats
@@ -129,6 +187,7 @@ paths:
       tags:
         - searches
         - jobs
+      security: *a3
   /api/jobs/{id}/application:
     patch:
       operationId: SearchesController_setJobApplicationStatus
@@ -158,6 +217,7 @@ paths:
       tags:
         - searches
         - jobs
+      security: *a3
   /api/jobs/{id}/rejection:
     patch:
       operationId: SearchesController_setJobRejectionStatus
@@ -187,6 +247,7 @@ paths:
       tags:
         - searches
         - jobs
+      security: *a3
 info:
   title: JobAgent API
   description: API de recherche et de consultation des offres d’emploi.
@@ -197,9 +258,29 @@ tags:
     description: Gestion des recherches d’offres
   - name: jobs
     description: Consultation des offres enregistrées
+  - name: authentication
+    description: Session administrateur
 servers: []
 components:
+  securitySchemes:
+    jobagentSession:
+      type: apiKey
+      in: cookie
+      name: jobagent_access
   schemas:
+    LoginDto:
+      type: object
+      properties:
+        email:
+          type: string
+          example: ayari.hakim1@gmail.com
+        password:
+          type: string
+          format: password
+          writeOnly: true
+      required:
+        - email
+        - password
     SearchResponseDto:
       type: object
       properties:
