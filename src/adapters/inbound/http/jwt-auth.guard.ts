@@ -2,12 +2,15 @@ import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
+  Inject,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
+import { ADMIN_USER_REPOSITORY } from '../../../application/ports/injection-tokens';
+import type { AdminUserRepositoryPort } from '../../../application/ports/admin-user-repository.port';
 import { IS_PUBLIC_KEY } from './public.decorator';
 
 const SESSION_COOKIE = 'jobagent_access';
@@ -18,6 +21,8 @@ export class JwtAuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    @Inject(ADMIN_USER_REPOSITORY)
+    private readonly users: AdminUserRepositoryPort,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -46,17 +51,24 @@ export class JwtAuthGuard implements CanActivate {
     const token = this.getCookie(request.headers.cookie, SESSION_COOKIE);
     if (!token) throw new UnauthorizedException();
 
+    let payload: { sub: string; email: string; sessionVersion?: number };
     try {
-      const payload = await this.jwt.verifyAsync<{ sub: string; email: string }>(token);
-      const id = Number(payload.sub);
-      if (!Number.isInteger(id) || id < 1 || typeof payload.email !== 'string') {
-        throw new UnauthorizedException();
-      }
-      request.user = { id, email: payload.email };
-      return true;
+      payload = await this.jwt.verifyAsync(token);
     } catch {
       throw new UnauthorizedException();
     }
+
+    const id = Number(payload.sub);
+    if (!Number.isInteger(id) || id < 1 || typeof payload.email !== 'string') {
+      throw new UnauthorizedException();
+    }
+    const tokenVersion = payload.sessionVersion ?? 0;
+    if (!Number.isInteger(tokenVersion)) throw new UnauthorizedException();
+    const currentVersion = await this.users.findSessionVersion(id);
+    if (currentVersion === null || tokenVersion !== currentVersion) throw new UnauthorizedException();
+
+    request.user = { id, email: payload.email };
+    return true;
   }
 
   private getCookie(header: string | undefined, name: string): string | null {

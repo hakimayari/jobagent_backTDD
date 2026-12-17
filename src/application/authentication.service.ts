@@ -12,9 +12,9 @@ export class AuthenticationService {
     private readonly passwords: PasswordHasherPort,
   ) {}
 
-  async authenticate(email: string, password: string): Promise<{ id: number; email: string } | null> {
+  async authenticate(email: string, password: string): Promise<{ id: number; email: string; sessionVersion: number } | null> {
     const user = await this.users.findByEmail(email.trim().toLowerCase());
     if (!user || !(await this.passwords.compare(password, user.passwordHash))) return null;
-    return { id: user.id, email: user.email };
+    return { id: user.id, email: user.email, sessionVersion: user.sessionVersion };
   }
 }

@@ -6,7 +6,8 @@ services:
       POSTGRES_USER: ${DB_USER:-jobagent}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-jobagent}
       POSTGRES_DB: ${DB_NAME:-jobagent}
-    ports: ["127.0.0.1:${DB_PORT:-5432}:5432"]
+    ports: ["127.0.0.1:${DOCKER_DB_PORT:-5433}:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
 volumes:
   pgdata:
+    name: backend_pgdata

@@ -1,5 +1,7 @@
 export const SEARCH_REPOSITORY = Symbol('SEARCH_REPOSITORY');
 export const ADMIN_USER_REPOSITORY = Symbol('ADMIN_USER_REPOSITORY');
+export const PASSWORD_RESET_REPOSITORY = Symbol('PASSWORD_RESET_REPOSITORY');
+export const EMAIL_SENDER = Symbol('EMAIL_SENDER');
 export const PASSWORD_HASHER = Symbol('PASSWORD_HASHER');
 export const JOB_REPOSITORY = Symbol('JOB_REPOSITORY');
 export const JOB_FINDER = Symbol('JOB_FINDER');

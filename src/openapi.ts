@@ -13,7 +13,7 @@ export function createOpenApiDocument(app: INestApplication) {
     })
     .addTag('searches', 'Gestion des recherches d’offres')
     .addTag('jobs', 'Consultation des offres enregistrées')
-    .addTag('authentication', 'Session administrateur')
+    .addTag('authentication', 'Connexion, gestion de session et réinitialisation du mot de passe')
     .build();
 
   return SwaggerModule.createDocument(app, config);

@@ -14,6 +14,28 @@ export class TypeOrmAdminUserRepository implements AdminUserRepositoryPort {
 
   async findByEmail(email: string): Promise<AdminUser | null> {
     const row = await this.repository.findOneBy({ email });
-    return row ? { id: row.id, email: row.email, passwordHash: row.passwordHash } : null;
+    return row ? {
+      id: row.id,
+      email: row.email,
+      passwordHash: row.passwordHash,
+      sessionVersion: row.sessionVersion,
+    } : null;
+  }
+
+  async updatePasswordHash(id: number, passwordHash: string): Promise<void> {
+    const result = await this.repository.createQueryBuilder()
+      .update(AdminUserEntity)
+      .set({ passwordHash, sessionVersion: () => '"sessionVersion" + 1' })
+      .where('id = :id', { id })
+      .execute();
+    if (!result.affected) throw new Error('Impossible de mettre à jour le mot de passe administrateur.');
+  }
+
+  async findSessionVersion(id: number): Promise<number | null> {
+    const row = await this.repository.findOne({
+      where: { id },
+      select: { id: true, sessionVersion: true },
+    });
+    return row?.sessionVersion ?? null;
   }
 }

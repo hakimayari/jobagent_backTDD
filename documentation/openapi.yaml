@@ -3,7 +3,6 @@ paths:
   /api/auth/login:
     post:
       operationId: AuthController_login
-      summary: Ouvrir une session administrateur
       parameters: []
       requestBody:
         required: true
@@ -22,12 +21,68 @@ paths:
                   email: admin@example.com
         "401":
           description: Identifiants incorrects
-      tags: &a1
+      summary: Ouvrir une session administrateur
+      tags:
+        - authentication
+  /api/auth/password-reset:
+    post:
+      description: Route publique. La réponse reste identique que l’adresse
+        corresponde ou non à un compte. Pour un compte existant, un lien à usage
+        unique est envoyé par e-mail; il expire après 15 minutes et une nouvelle
+        demande est limitée à une par minute.
+      operationId: AuthController_requestPasswordReset
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetRequestDto"
+      responses:
+        "202":
+          description: Même réponse que l’adresse corresponde ou non à un compte, afin de
+            ne pas révéler son existence.
+          content:
+            application/json:
+              schema:
+                example:
+                  message: Si un compte est associé à cette adresse, un e-mail de réinitialisation
+                    a été envoyé.
+        "400":
+          description: Adresse e-mail invalide ou trop longue.
+      summary: Demander un lien de réinitialisation du mot de passe
+      tags:
+        - authentication
+  /api/auth/password-reset/confirm:
+    post:
+      description: Route publique. Le jeton reçu par e-mail est à usage unique. Après
+        le changement du mot de passe, les sessions déjà ouvertes sont
+        invalidées.
+      operationId: AuthController_confirmPasswordReset
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetConfirmationDto"
+      responses:
+        "200":
+          description: Mot de passe modifié; les sessions précédemment ouvertes sont
+            invalidées.
+          content:
+            application/json:
+              schema:
+                example:
+                  message: Mot de passe modifié. Vous pouvez vous connecter.
+        "400":
+          description: Lien invalide ou expiré, ou mot de passe trop court
+      summary: Définir un nouveau mot de passe avec un lien valide
+      tags:
         - authentication
   /api/auth/me:
     get:
       operationId: AuthController_current
-      summary: Vérifier la session administrateur
       parameters: []
       responses:
         "200":
@@ -38,24 +93,26 @@ paths:
                 example:
                   id: 1
                   email: admin@example.com
-      tags: *a1
       security:
         - jobagentSession: []
+      summary: Vérifier la session administrateur
+      tags:
+        - authentication
   /api/auth/logout:
     post:
       operationId: AuthController_logout
-      summary: Fermer la session administrateur
       parameters: []
       responses:
         "204":
           description: ""
-      tags: *a1
       security:
         - jobagentSession: []
+      summary: Fermer la session administrateur
+      tags:
+        - authentication
   /api/searches:
     get:
       operationId: SearchesController_list
-      summary: Lister les recherches enregistrées
       parameters: []
       responses:
         "200":
@@ -66,13 +123,13 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/SearchResponseDto"
-      tags: &a2
-        - searches
-      security: &a3
+      security:
         - jobagentSession: []
+      summary: Lister les recherches enregistrées
+      tags:
+        - searches
     post:
       operationId: SearchesController_create
-      summary: Créer une recherche et lancer son exécution
       parameters: []
       requestBody:
         required: true
@@ -87,12 +144,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SearchResponseDto"
-      tags: *a2
-      security: *a3
+      security:
+        - jobagentSession: []
+      summary: Créer une recherche et lancer son exécution
+      tags:
+        - searches
   /api/searches/{id}/run:
     post:
       operationId: SearchesController_run
-      summary: Lancer une recherche enregistrée
       parameters:
         - name: id
           required: true
@@ -107,12 +166,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SearchResponseDto"
-      tags: *a2
-      security: *a3
+      security:
+        - jobagentSession: []
+      summary: Lancer une recherche enregistrée
+      tags:
+        - searches
   /api/searches/{id}:
     delete:
       operationId: SearchesController_remove
-      summary: Supprimer une recherche et ses offres
       parameters:
         - name: id
           required: true
@@ -123,12 +184,14 @@ paths:
       responses:
         "204":
           description: Recherche supprimée
-      tags: *a2
-      security: *a3
+      security:
+        - jobagentSession: []
+      summary: Supprimer une recherche et ses offres
+      tags:
+        - searches
   /api/jobs:
     get:
       operationId: SearchesController_listJobs
-      summary: Lister les offres enregistrées par page
       parameters:
         - name: searchId
           required: false
@@ -168,14 +231,15 @@ paths:
                     items:
                       $ref: "#/components/schemas/JobResponseDto"
                   - $ref: "#/components/schemas/JobPageResponseDto"
+      security:
+        - jobagentSession: []
+      summary: Lister les offres enregistrées par page
       tags:
         - searches
         - jobs
-      security: *a3
   /api/jobs/stats:
     get:
       operationId: SearchesController_getDashboardStats
-      summary: Récupérer les statistiques agrégées des offres
       parameters: []
       responses:
         "200":
@@ -184,14 +248,15 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DashboardStatsResponseDto"
+      security:
+        - jobagentSession: []
+      summary: Récupérer les statistiques agrégées des offres
       tags:
         - searches
         - jobs
-      security: *a3
   /api/jobs/{id}/application:
     patch:
       operationId: SearchesController_setJobApplicationStatus
-      summary: Marquer ou démarquer une offre comme postulée
       parameters:
         - name: id
           required: true
@@ -214,14 +279,15 @@ paths:
                 $ref: "#/components/schemas/JobResponseDto"
         "404":
           description: Offre introuvable
+      security:
+        - jobagentSession: []
+      summary: Marquer ou démarquer une offre comme postulée
       tags:
         - searches
         - jobs
-      security: *a3
   /api/jobs/{id}/rejection:
     patch:
       operationId: SearchesController_setJobRejectionStatus
-      summary: Marquer ou démarquer une candidature comme refusée
       parameters:
         - name: id
           required: true
@@ -244,10 +310,12 @@ paths:
                 $ref: "#/components/schemas/JobResponseDto"
         "404":
           description: Offre introuvable ou non postulée
+      security:
+        - jobagentSession: []
+      summary: Marquer ou démarquer une candidature comme refusée
       tags:
         - searches
         - jobs
-      security: *a3
 info:
   title: JobAgent API
   description: API de recherche et de consultation des offres d’emploi.
@@ -259,7 +327,7 @@ tags:
   - name: jobs
     description: Consultation des offres enregistrées
   - name: authentication
-    description: Session administrateur
+    description: Connexion, gestion de session et réinitialisation du mot de passe
 servers: []
 components:
   securitySchemes:
@@ -280,6 +348,36 @@ components:
           writeOnly: true
       required:
         - email
+        - password
+    PasswordResetRequestDto:
+      type: object
+      properties:
+        email:
+          type: string
+          example: admin@example.com
+          format: email
+          maxLength: 254
+          description: Adresse e-mail du compte administrateur.
+      required:
+        - email
+    PasswordResetConfirmationDto:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 32
+          maxLength: 100
+          writeOnly: true
+          description: Jeton à usage unique reçu dans l’e-mail de réinitialisation.
+        password:
+          type: string
+          format: password
+          minLength: 12
+          maxLength: 200
+          writeOnly: true
+          description: Nouveau mot de passe (12 à 200 caractères).
+      required:
+        - token
         - password
     SearchResponseDto:
       type: object

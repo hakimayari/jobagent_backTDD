@@ -99,6 +99,9 @@ export class AdminUserEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
+  @Column({ type: 'integer', default: 0 })
+  sessionVersion: number;
+
   @Column({ type: 'varchar', length: 254 })
   email: string;
 
@@ -107,4 +110,31 @@ export class AdminUserEntity {
 
   @CreateDateColumn()
   createdAt: Date;
+}
+
+@Entity('admin_password_reset')
+@Unique('UQ_admin_password_reset_admin_user', ['adminUserId'])
+@Unique('UQ_admin_password_reset_token_hash', ['tokenHash'])
+export class PasswordResetEntity {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  adminUserId: number;
+
+  @Column({ type: 'char', length: 64 })
+  tokenHash: string;
+
+  @Column({ type: 'timestamptz' })
+  expiresAt: Date;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  consumedAt: Date | null;
+
+  @CreateDateColumn({ type: 'timestamptz' })
+  createdAt: Date;
+
+  @ManyToOne(() => AdminUserEntity, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'adminUserId' })
+  adminUser: AdminUserEntity;
 }

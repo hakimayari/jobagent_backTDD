@@ -12,6 +12,25 @@ test('OpenAPI YAML documents every public route and its request contract', () =>
   assert.ok(spec.paths['/api/auth/login']?.post, 'Missing POST /api/auth/login');
   assert.ok(spec.paths['/api/auth/me']?.get, 'Missing GET /api/auth/me');
   assert.ok(spec.paths['/api/auth/logout']?.post, 'Missing POST /api/auth/logout');
+  assert.ok(spec.paths['/api/auth/password-reset']?.post, 'Missing POST /api/auth/password-reset');
+  assert.ok(spec.paths['/api/auth/password-reset/confirm']?.post, 'Missing POST /api/auth/password-reset/confirm');
+  const resetRequest = spec.paths['/api/auth/password-reset'].post;
+  assert.equal(resetRequest.security, undefined, 'Password-reset requests must be public');
+  assert.match(resetRequest.description, /15 minutes/i);
+  assert.match(resetRequest.description, /une par minute/i);
+  assert.match(resetRequest.responses['202'].description, /même réponse/i);
+  assert.ok(resetRequest.responses['400'], 'Missing invalid email response');
+  assert.equal(spec.components.schemas.PasswordResetRequestDto.properties.email.format, 'email');
+  assert.equal(spec.components.schemas.PasswordResetRequestDto.properties.email.maxLength, 254);
+
+  const resetConfirmation = spec.paths['/api/auth/password-reset/confirm'].post;
+  assert.equal(resetConfirmation.security, undefined, 'Password-reset confirmation must be public');
+  assert.match(resetConfirmation.description, /sessions/i);
+  assert.equal(spec.components.schemas.PasswordResetConfirmationDto.properties.token.minLength, 32);
+  assert.equal(spec.components.schemas.PasswordResetConfirmationDto.properties.token.maxLength, 100);
+  assert.equal(spec.components.schemas.PasswordResetConfirmationDto.properties.password.minLength, 12);
+  assert.equal(spec.components.schemas.PasswordResetConfirmationDto.properties.password.maxLength, 200);
+  assert.ok(resetConfirmation.responses['400'], 'Missing invalid or expired token response');
   assert.equal(spec.components.securitySchemes.jobagentSession.name, 'jobagent_access');
   assert.ok(spec.paths['/api/searches'].get.security.some((entry) => entry.jobagentSession));
   assert.ok(spec.paths['/api/searches']?.get, 'Missing GET /api/searches');

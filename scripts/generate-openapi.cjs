@@ -9,6 +9,7 @@ const YAML = require('yaml');
 const { AuthController } = require('../dist/adapters/inbound/http/auth.controller');
 const { SearchesController } = require('../dist/adapters/inbound/http/searches.controller');
 const { AuthenticationService } = require('../dist/application/authentication.service');
+const { PasswordResetService } = require('../dist/application/password-reset.service');
 const { SearchApplicationService } = require('../dist/application/search-application.service');
 const { createOpenApiDocument } = require('../dist/openapi');
 
@@ -18,6 +19,7 @@ Module({
   controllers: [AuthController, SearchesController],
   providers: [
     { provide: AuthenticationService, useValue: {} },
+    { provide: PasswordResetService, useValue: {} },
     { provide: ConfigService, useValue: {} },
     { provide: JwtService, useValue: {} },
     { provide: SearchApplicationService, useValue: {} },
