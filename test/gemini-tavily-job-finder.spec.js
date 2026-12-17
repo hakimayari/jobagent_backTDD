@@ -31,7 +31,7 @@ test('parseFoundJobs rejects malformed Gemini output', () => {
   assert.throws(() => parseFoundJobs('pas du JSON', []), /valid JSON array/i);
 });
 
-test('parseFoundJobs keeps distinct offers that share a listing-page URL', () => {
+test('parseFoundJobs rejects multiple offers that share a listing-page URL', () => {
   const listingUrl = 'https://www.hellowork.com/fr-fr/emploi/developpeur-web-lyon.html';
   const jobs = parseFoundJobs(JSON.stringify([
     { title: 'Développeur Javascript', company: 'Thinkproject France', url: listingUrl },
@@ -42,19 +42,18 @@ test('parseFoundJobs keeps distinct offers that share a listing-page URL', () =>
     content: 'Développeur Javascript H/F · Thinkproject France. Villeurbanne. Alternance. Développeur Nodejs H/F · Silkhom · Lyon 9e. CDI.',
   }]);
 
-  assert.equal(jobs.length, 2);
-  assert.deepEqual(jobs.map((job) => job.company), ['Thinkproject France', 'Silkhom']);
+  assert.deepEqual(jobs, []);
 });
 
-test('extraction prompt explicitly allows multiple offers from listing pages', () => {
+test('extraction prompt requires direct offer pages and excludes listing-page offers', () => {
   const prompt = buildJobExtractionPrompt('développeur web', 'Lyon', [{
     title: 'Offres développeur web',
     url: 'https://example.com/jobs',
     content: 'Deux offres de développeur web à Lyon.',
   }]);
 
-  assert.match(prompt, /page de résultats\/liste peut contenir plusieurs offres/i);
-  assert.match(prompt, /réutilise exactement l'URL de cette source/i);
+  assert.match(prompt, /page individuelle de l'offre/i);
+  assert.match(prompt, /n'utilise pas l'URL d'une page de résultats ou de liste/i);
   assert.match(prompt, /ne les écarte pas uniquement parce qu'aucune date de publication n'est visible/i);
   assert.match(prompt, /JavaScript ou Node\.js/i);
   assert.match(prompt, /Villeurbanne pour Lyon/i);

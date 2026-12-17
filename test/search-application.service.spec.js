@@ -65,7 +65,7 @@ test('createSearch trims values, reuses an existing search, and starts it', asyn
   assert.deepEqual(started, [7]);
 });
 
-test('runSearch keeps distinct offers from one listing page and removes exact duplicates', async () => {
+test('runSearch saves at most one offer per source URL', async () => {
   const events = [];
   const offer = { title: 'Ingénieur', company: 'Acme', url: 'https://acme.example/jobs/1' };
   const secondOffer = { title: 'Développeur', company: 'Example', url: offer.url };
@@ -88,7 +88,6 @@ test('runSearch keeps distinct offers from one listing page and removes exact du
 
   assert.deepEqual(events, [
     ['saved', 7, offer.title, offer.url],
-    ['saved', 7, secondOffer.title, secondOffer.url],
     ['completed', 7],
   ]);
 });

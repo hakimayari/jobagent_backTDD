@@ -104,13 +104,8 @@ export class SearchApplicationService {
   private async saveUniqueJobs(searchId: number, found: FoundJob[]): Promise<void> {
     const seen = new Set<string>();
     for (const job of found) {
-      const key = [
-        job.url,
-        job.title.trim().toLowerCase(),
-        job.company.trim().toLowerCase(),
-      ].join('|');
-      if (seen.has(key)) continue;
-      seen.add(key);
+      if (seen.has(job.url)) continue;
+      seen.add(job.url);
       await this.jobs.saveIfNew(searchId, job);
     }
   }
