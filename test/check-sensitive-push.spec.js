@@ -108,13 +108,19 @@ test('scanRef allows empty environment placeholders followed by other variables'
   assert.deepEqual(scanRef(pushedCommit, repository.base, repository.directory), []);
 });
 
-test('scanRef allows known password fixtures only in test sources', (t) => {
+test('scanRef allows known credential fixtures only in test sources', (t) => {
   const repository = createRepository(t);
   const fixture = [
     'const password = "',
     'valid-password',
     '";\nconst password = "',
     'wrong-password',
+    '";\nconst password = "',
+    'a sufficiently long ',
+    'password',
+    '";\nconst token = "',
+    'invalid-',
+    'token',
     '";\n',
   ].join('');
   repository.commitFile('test/login.spec.js', fixture);
@@ -127,6 +133,21 @@ test('scanRef allows known password fixtures only in test sources', (t) => {
 
   assert.equal(findings.length, 1);
   assert.equal(findings[0].path, 'src/config.ts');
+});
+
+test('scanRef allows generated and hashed reset tokens in application code', (t) => {
+  const repository = createRepository(t);
+  const generatedToken = [
+    'const token = random',
+    "Bytes(32).toString('base64url');",
+  ].join('');
+  const hashedToken = ['const tokenHash = this.hash', 'Token(token);'].join('');
+  const pushedCommit = repository.commitFile(
+    'src/password-reset.ts',
+    [generatedToken, hashedToken].join('\n'),
+  );
+
+  assert.deepEqual(scanRef(pushedCommit, repository.base, repository.directory), []);
 });
 
 test('scanRef allows configuration lookups and environment substitutions', (t) => {

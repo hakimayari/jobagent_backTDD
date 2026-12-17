@@ -5,7 +5,14 @@ const path = require('node:path');
 const ZERO_SHA = '0000000000000000000000000000000000000000';
 const MAX_BLOB_SIZE = 64 * 1024 * 1024;
 const LOCAL_DB_PASSWORD_SUBSTITUTION = '${DB_' + 'PASSWORD:-jobagent}';
-const TEST_PASSWORD_FIXTURES = new Set(['valid-password', 'wrong-password', 'a-long-password']);
+const TEST_CREDENTIAL_FIXTURES = new Set([
+  'valid-password',
+  'wrong-password',
+  'a-long-password',
+  'a sufficiently long password',
+  'invalid-token',
+  'one-time-token',
+]);
 const PLACEHOLDER_VALUE = /^(?:your|example|sample|placeholder|replace|change[-_]?me|dummy|fake|xxx)(?:[-_].*)?$|^(?:process\.env|import\.meta\.env|env\.|config\.)/i;
 const SECRET_PATTERNS = [
   { reason: 'private key material', pattern: /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/i },
@@ -54,8 +61,9 @@ function sensitivePathReason(filePath) {
 function hasPlaceholderValue(value, filePath) {
   const normalized = value.replace(/^['"]|['"]$/g, '');
   return PLACEHOLDER_VALUE.test(normalized)
-    || (filePath.startsWith('test/') && TEST_PASSWORD_FIXTURES.has(normalized))
+    || (filePath.startsWith('test/') && TEST_CREDENTIAL_FIXTURES.has(normalized))
     || normalized === LOCAL_DB_PASSWORD_SUBSTITUTION
+    || /^(?:randomBytes\(\d+\)\.toString\(|this\.hashToken\()/i.test(normalized)
     || /^c\.get(?:<[^>]+>)?\(/i.test(normalized)
     || /^this\.getCookie\(/i.test(normalized);
 }
